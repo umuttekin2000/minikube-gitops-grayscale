@@ -10,4 +10,4 @@ images:
   newTag: latest
 - name: ghcr.io/umuttekin2000/umuttekin2000/minikube-gitops-grayscale-grayscale
   newName: ghcr.io/umuttekin2000/minikube-gitops-grayscale-grayscale
-  newTag: f03c1742d6e826a5bd4b54ffc55da1053521f2f7
+  newTag: 458fdcc7f085cd83eb69e562b9d905528dffcd66
