@@ -1,0 +1,75 @@
+name: CI - Build, Push & Bump Tag
+
+on:
+  push:
+    paths-ignore:
+      - "k8s/**"
+      - "argocd/**"
+      - "monitoring/**"
+      - "**.md"
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}-grayscale
+
+jobs:
+  build-and-bump:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set lowercase image tag
+        id: meta
+        run: |
+          IMAGE_LOWER=$(echo "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}" | tr '[:upper:]' '[:lower:]')
+          TAG="${{ github.sha }}"
+          echo "image=${IMAGE_LOWER}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push container image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./app
+          file: ./app/Dockerfile
+          push: true
+          tags: |
+            ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}
+            ${{ steps.meta.outputs.image }}:latest
+
+      - name: Setup Kustomize
+        uses: imranismail/setup-kustomize@v2
+
+      - name: Bump Kustomize image tag in dev overlay
+        working-directory: k8s/overlays/dev
+        run: |
+          kustomize edit set image "ghcr.io/${{ github.repository_owner }}/${{ env.IMAGE_NAME }}=${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}"
+
+      - name: Commit and push tag bump
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet; then
+            echo "No Kustomize changes to commit."
+            exit 0
+          fi
+          git add k8s/overlays/dev/kustomization.yaml
+          git commit -m "chore(gitops): bump grayscale dev image tag to ${{ steps.meta.outputs.tag }} [skip ci]"
+          git push origin "HEAD:${{ github.ref_name }}"

@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+node_modules/
+**/node_modules/
+*.rar
+*.zip
+*.log
+.DS_Store
+Thumbs.db
+k8s/local-test.yaml

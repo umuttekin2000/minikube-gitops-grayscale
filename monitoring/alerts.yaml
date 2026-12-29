@@ -1,0 +1,30 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: grayscale-workload-alerts
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: grayscale.workloads
+      rules:
+        - alert: GrayscaleContainerOOMKilled
+          expr: |
+            kube_pod_container_status_last_terminated_reason{namespace="web-grayscale",reason="OOMKilled"} == 1
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Container OOMKilled in web-grayscale"
+            description: "Pod {{ $labels.pod }} container {{ $labels.container }} was last terminated due to OOMKilled."
+
+        - alert: GrayscalePodHighRestarts
+          expr: |
+            increase(kube_pod_container_status_restarts_total{namespace="web-grayscale"}[15m]) >= 3
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: "High pod restart rate in web-grayscale"
+            description: "Pod {{ $labels.pod }} restarted {{ $value }} times in the last 15 minutes."

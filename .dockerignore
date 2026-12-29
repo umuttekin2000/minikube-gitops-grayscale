@@ -1,0 +1,10 @@
+.git
+.github
+argocd
+k8s
+monitoring
+*.md
+*.rar
+.env*
+node_modules
+**/node_modules
